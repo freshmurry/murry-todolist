@@ -1,0 +1,11 @@
+//wrangler.toml
+
+name = "murry-todo-pages"
+compatibility_date = "2025-01-01"
+
+# If deploying to Pages, Pages uses a different config, but this wrangler.toml is useful for local testing + D1 binding
+type = "javascript"
+
+[[d1_databases]]
+binding = "TODO_LIST"
+database_name = "TODO-LIST"

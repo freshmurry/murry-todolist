@@ -1,0 +1,61 @@
+//functions/api/tasks.js
+
+export async function onRequest(context) {
+  const { request, env } = context;
+  try {
+    const method = request.method.toUpperCase();
+    const authHeader = request.headers.get('Authorization') || '';
+    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+    const usernameHeader = request.headers.get('X-Username') || '';
+    let username = usernameHeader || '';
+    let body = null;
+    if (method === 'POST' || method === 'DELETE') {
+      try { body = await request.json(); } catch(e) { body = null; }
+      if (!username && body && body.username) username = body.username;
+    } else if (method === 'GET') {
+      // allow username via header or query param
+      if (!username) {
+        const url = new URL(request.url);
+        username = url.searchParams.get('username') || '';
+      }
+    }
+    if (!username || !bearer) return new Response(JSON.stringify({ error: 'Missing auth or username' }), { status: 401 });
+    const tokenHash = await hashToHex(bearer);
+    const db = env.TODO_LIST;
+    const userRes = await db.prepare('SELECT token_hash FROM users WHERE username = ?').bind(username).all();
+    if (!userRes.results.length) return new Response(JSON.stringify({ error: 'No such user' }), { status: 401 });
+    if (userRes.results[0].token_hash !== tokenHash) return new Response(JSON.stringify({ error: 'Invalid token' }), { status: 401 });
+
+    if (method === 'GET') {
+      const rows = await db.prepare('SELECT id, iv, ciphertext, meta, updated_at FROM tasks WHERE username = ?').bind(username).all();
+      return new Response(JSON.stringify({ results: rows.results || [] }), { status: 200, headers: { 'Content-Type': 'application/json' }});
+    }
+
+    if (method === 'POST') {
+      const record = body && body.record;
+      if (!record || !record.id || !record.iv || !record.ciphertext) return new Response(JSON.stringify({ error: 'Missing record fields' }), { status: 400 });
+      const q = `INSERT INTO tasks (id, username, iv, ciphertext, meta, updated_at) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                 ON CONFLICT(id) DO UPDATE SET iv=excluded.iv, ciphertext=excluded.ciphertext, meta=excluded.meta, updated_at=CURRENT_TIMESTAMP`;
+      await db.prepare(q).bind(record.id, username, record.iv, record.ciphertext, typeof record.meta === 'string' ? record.meta : JSON.stringify(record.meta || {})).run();
+      return new Response(JSON.stringify({ ok: true }), { status: 201, headers: { 'Content-Type': 'application/json' }});
+    }
+
+    if (method === 'DELETE') {
+      const id = (body && body.id) || new URL(request.url).searchParams.get('id');
+      if (!id) return new Response(JSON.stringify({ error: 'Missing id to delete' }), { status: 400 });
+      await db.prepare('DELETE FROM tasks WHERE id = ? AND username = ?').bind(id, username).run();
+      return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' }});
+    }
+
+    return new Response('Method Not Allowed', { status: 405 });
+  } catch (err) {
+    return new Response(JSON.stringify({ error: err.message || err.toString() }), { status: 500 });
+  }
+}
+
+async function hashToHex(input) {
+  const enc = new TextEncoder();
+  const hashBuf = await crypto.subtle.digest('SHA-256', enc.encode(input));
+  const hashArray = Array.from(new Uint8Array(hashBuf));
+  return hashArray.map(b => b.toString(16).padStart(2,'0')).join('');
+}

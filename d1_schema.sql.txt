@@ -1,0 +1,18 @@
+//d1_schema.sql
+
+CREATE TABLE IF NOT EXISTS users (
+  username TEXT PRIMARY KEY,
+  device_id TEXT,
+  token_hash TEXT,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS tasks (
+  id TEXT PRIMARY KEY,
+  username TEXT,
+  iv TEXT,
+  ciphertext TEXT,
+  meta TEXT,
+  updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(username) REFERENCES users(username) ON DELETE CASCADE
+);

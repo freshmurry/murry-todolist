@@ -1,0 +1,45 @@
+//service-worker.js
+
+const CACHE_NAME = 'murry-cache-v1';
+const ASSETS_TO_CACHE = [
+  '/',
+  '/index.html',
+  '/manifest.json',
+  '/service-worker.js'
+];
+
+// Install: cache assets
+self.addEventListener('install', (evt) => {
+  evt.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS_TO_CACHE)));
+  self.skipWaiting();
+});
+
+// Activate: cleanup old caches
+self.addEventListener('activate', (evt) => {
+  evt.waitUntil(caches.keys().then(keys => Promise.all(keys.map(k => { if (k !== CACHE_NAME) return caches.delete(k); }))));
+  self.clients.claim();
+});
+
+// Fetch handler: navigate to index.html for SPA navigation
+self.addEventListener('fetch', (evt) => {
+  if (evt.request.mode === 'navigate') {
+    evt.respondWith(fetch(evt.request).catch(() => caches.match('/index.html')));
+    return;
+  }
+  evt.respondWith(caches.match(evt.request).then(res => res || fetch(evt.request)));
+});
+
+// Notification click: focus/open app, post message with taskId if available
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const taskId = event.notification.data && event.notification.data.taskId;
+  event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windowClients => {
+    for (const client of windowClients) {
+      if (client.url && 'focus' in client) {
+        client.postMessage({ action: 'notification-click', taskId });
+        return client.focus();
+      }
+    }
+    if (clients.openWindow) return clients.openWindow('/');
+  }));
+});

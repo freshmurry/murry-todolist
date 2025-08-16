@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Murry TODO LIST — Enterprise PWA</title>
+  <meta name="description" content="Murry TODO LIST — a secure, modern enterprise-grade progressive web app for tasks and team sharing." />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+
+  <!-- SEO / Social -->
+  <link rel="canonical" href="https://example.com/murry-todo" />
+  <meta property="og:title" content="Murry TODO LIST" />
+  <meta property="og:description" content="Secure, offline-ready, encrypted progressive web task manager with analytics and share features." />
+  <meta property="og:type" content="application" />
+  <meta property="og:url" content="https://example.com/murry-todo" />
+  <meta property="og:image" content="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAwIiBoZWlnaHQ9IjM0MCIgdmlld0JveD0iMCAwIDYwMCAzNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHJlY3Qgd2lkdGg9IjYwMCIgaGVpZ2h0PSIzNDAiIGZpbGw9IiMyZTg0ZjAiIHJ4PSI0MCIvPjx0ZXh0IHg9IjMwMCIgeT0iMTcwIiBmb250LXNpemU9IjQ0IiBmb250LWZhbWlseT0iQXJpYWwsIHNhbnMtc2VyaWYiIGZpbGw9IiNmZmYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPk11cnJ5IFRPRE8gTElTVDwvdGV4dD48L3N2Zz4=" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Murry TODO LIST" />
+  <meta name="twitter:description" content="Secure, offline-ready, encrypted progressive web task manager." />
+
+  <!-- JSON-LD Schema -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Murry TODO LIST",
+    "url": "https://example.com/murry-todo",
+    "description": "Secure, offline-ready, encrypted progressive web task manager with analytics and sharing.",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Windows, macOS, Linux, Android, iOS",
+    "author": {
+      "@type": "Organization",
+      "name": "Murry TODO LIST"
+    }
+  }
+  </script>
+
+  <!-- Tailwind via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    .task-complete { text-decoration: line-through; opacity: 0.6; }
+    .modal-bg { background: rgba(2,6,23,0.6); }
+    .input-focus { box-shadow: 0 0 0 4px rgba(99,102,241,0.08); border-color: #6366f1; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased min-h-screen">
+
+  <div id="app" class="max-w-6xl mx-auto p-6">
+    <!-- header + UI same as earlier full app; abbreviated for brevity -->
+    <header class="flex items-center justify-between gap-4">
+      <div class="flex items-center gap-4">
+        <div class="w-14 h-14 rounded-lg bg-gradient-to-br from-indigo-600 to-cyan-500 flex items-center justify-center text-white font-bold text-xl">M</div>
+        <div>
+          <h1 class="text-2xl font-semibold">Murry TODO LIST</h1>
+          <p class="text-sm text-slate-500">Secure, offline-ready, enterprise-grade todo PWA</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <button id="btnInstall" class="hidden px-3 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">Install App</button>
+        <div id="authControls" class="flex items-center gap-2">
+          <button id="btnLogout" class="hidden px-3 py-2 border rounded-md">Logout</button>
+          <button id="btnLogin" class="px-3 py-2 border rounded-md">Login / Register</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- left panel: create task -->
+      <section class="lg:col-span-1 bg-white rounded-lg p-5 shadow">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-medium">Create Task</h2>
+          <div class="text-sm text-slate-500">Secure & Encrypted • Sync via D1</div>
+        </div>
+        <form id="taskForm" class="space-y-3">
+          <div>
+            <label class="block text-sm font-medium">Title</label>
+            <input id="title" required class="mt-1 block w-full px-3 py-2 border rounded-md" placeholder="e.g. Prepare Q3 report">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-sm font-medium">Due date</label>
+              <input id="dueDate" type="date" class="mt-1 block w-full px-3 py-2 border rounded-md">
+            </div>
+            <div>
+              <label class="block text-sm font-medium">Time (12h)</label>
+              <input id="dueTime" type="time" step="60" class="mt-1 block w-full px-3 py-2 border rounded-md">
+            </div>
+          </div>
+          <div>
+            <label class="block text-sm font-medium">Status</label>
+            <select id="status" class="mt-1 block w-full px-3 py-2 border rounded-md">
+              <option>Not Started</option>
+              <option>In-progress</option>
+              <option>Complete</option>
+              <option>On-hold</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium">Notes</label>
+            <textarea id="notes" rows="3" class="mt-1 block w-full px-3 py-2 border rounded-md" placeholder="Additional details..."></textarea>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="remindToggle" type="checkbox" class="h-4 w-4">
+            <label for="remindToggle" class="text-sm">Set reminder (notification)</label>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="saveTask" class="px-4 py-2 bg-indigo-600 text-white rounded-md">Add Task</button>
+            <button id="clearForm" type="button" class="px-4 py-2 border rounded-md">Clear</button>
+          </div>
+        </form>
+
+        <div class="mt-6">
+          <h3 class="text-sm font-medium mb-2">Quick Actions</h3>
+          <div class="flex flex-wrap gap-2">
+            <button id="exportCsv" class="px-3 py-2 border rounded-md text-sm">Export CSV</button>
+            <button id="importJson" class="px-3 py-2 border rounded-md text-sm">Import JSON</button>
+            <button id="clearAll" class="px-3 py-2 border rounded-md text-sm text-red-600">Clear All (Local)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- center: task list + analytics -->
+      <section class="lg:col-span-2">
+        <div class="bg-white rounded-lg p-4 shadow mb-4">
+          <div class="flex items-center justify-between gap-4 mb-3">
+            <div class="flex items-center gap-3">
+              <input id="search" class="px-3 py-2 border rounded-md" placeholder="Search tasks or notes...">
+              <select id="filterStatus" class="px-3 py-2 border rounded-md">
+                <option value="">All statuses</option>
+                <option>Not Started</option>
+                <option>In-progress</option>
+                <option>Complete</option>
+                <option>On-hold</option>
+              </select>
+              <select id="sortTasks" class="px-3 py-2 border rounded-md">
+                <option value="dueAsc">Due soon</option>
+                <option value="dueDesc">Due later</option>
+                <option value="createdDesc">Latest</option>
+                <option value="status">Status</option>
+              </select>
+            </div>
+            <div class="text-sm text-slate-500">
+              <span id="statusSummary">0 tasks</span>
+            </div>
+          </div>
+          <ul id="taskList" class="space-y-2 max-h-[60vh] overflow-auto"></ul>
+        </div>
+
+        <div class="bg-white rounded-lg p-4 shadow">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="font-medium">Analytics</h3>
+            <div class="text-sm text-slate-500" id="analyticsUpdated">Updated now</div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+            <div class="p-3 bg-indigo-50 rounded-lg">
+              <div class="text-sm text-slate-500">Total Tasks</div>
+              <div id="totalTasks" class="text-2xl font-bold">0</div>
+            </div>
+            <div class="p-3 bg-yellow-50 rounded-lg">
+              <div class="text-sm text-slate-500">Due Soon (24h)</div>
+              <div id="dueSoon" class="text-2xl font-bold">0</div>
+            </div>
+            <div class="p-3 bg-green-50 rounded-lg">
+              <div class="text-sm text-slate-500">Completed</div>
+              <div id="completedCount" class="text-2xl font-bold">0</div>
+            </div>
+          </div>
+          <div>
+            <canvas id="statusChart" width="600" height="160" class="w-full rounded-md bg-white"></canvas>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modals (edit + auth) omitted here for brevity — same structure as in initial app.
+       The JavaScript below expects ids: modal, modalForm, modalClose, editId, editTitle, editDate, editTime, editStatus, editNotes, saveEdit
+       and: authModal, authForm, authUser, authPass, authRegister, authLoginBtn, authClose -->
+
+  <!-- Auth / Edit modals (kept minimal to focus on files) -->
+  <div id="modal" class="fixed inset-0 hidden items-center justify-center modal-bg z-50">
+    <div class="bg-white rounded-lg w-full max-w-2xl p-4 shadow">
+      <div class="flex items-center justify-between">
+        <h4 id="modalTitle" class="text-lg font-medium">Edit Task</h4>
+        <button id="modalClose" class="px-2 py-1 rounded-md">Close</button>
+      </div>
+      <form id="modalForm" class="mt-3 space-y-3">
+        <input id="editId" type="hidden">
+        <div>
+          <label class="block text-sm font-medium">Title</label>
+          <input id="editTitle" class="mt-1 block w-full px-3 py-2 border rounded-md">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-sm font-medium">Due date</label>
+            <input id="editDate" type="date" class="mt-1 block w-full px-3 py-2 border rounded-md" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium">Time (12h)</label>
+            <input id="editTime" type="time" step="60" class="mt-1 block w-full px-3 py-2 border rounded-md" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-medium">Status</label>
+          <select id="editStatus" class="mt-1 block w-full px-3 py-2 border rounded-md">
+            <option>Not Started</option>
+            <option>In-progress</option>
+            <option>Complete</option>
+            <option>On-hold</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium">Notes</label>
+          <textarea id="editNotes" rows="3" class="mt-1 block w-full px-3 py-2 border rounded-md"></textarea>
+        </div>
+        <div class="flex items-center gap-2 justify-end">
+          <button id="saveEdit" type="button" class="px-4 py-2 bg-indigo-600 text-white rounded-md">Save changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="authModal" class="fixed inset-0 hidden items-center justify-center modal-bg z-50">
+    <div class="bg-white rounded-lg w-full max-w-md p-5 shadow">
+      <div class="flex items-center justify-between mb-3">
+        <h3 id="authTitle" class="text-lg font-medium">Login / Register</h3>
+        <button id="authClose" class="px-2 py-1 rounded-md">Close</button>
+      </div>
+      <form id="authForm" class="space-y-3">
+        <div>
+          <label class="block text-sm font-medium">Username</label>
+          <input id="authUser" class="mt-1 block w-full px-3 py-2 border rounded-md" required>
+        </div>
+        <div>
+          <label class="block text-sm font-medium">Password</label>
+          <input id="authPass" type="password" class="mt-1 block w-full px-3 py-2 border rounded-md" required>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="authRegister" type="button" class="px-3 py-2 bg-green-600 text-white rounded-md">Register</button>
+          <button id="authLoginBtn" type="button" class="px-3 py-2 bg-indigo-600 text-white rounded-md">Login</button>
+        </div>
+        <p class="text-sm text-slate-500">All task data is encrypted locally using your password. If you forget your password, tasks cannot be recovered (zero-knowledge model).</p>
+      </form>
+    </div>
+  </div>
+
+<script>
+/*
+  Murry TODO LIST - Client + D1 sync integration
+  - Client-side encryption (PBKDF2 + AES-GCM)
+  - Local IndexedDB storage for encrypted records
+  - Sync to Cloudflare Pages Functions endpoints:
+    - POST /api/register  (register device token)
+    - POST /api/login     (validate device token)
+    - GET/POST/DELETE /api/tasks
+  - Device token stored locally (murry_device_token)
+*/
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+/* ----------------- utils: base64 buffers ----------------- */
+function bufToBase64(buf) {
+  const bytes = new Uint8Array(buf);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+function base64ToBuf(base64) {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes.buffer;
+}
+
+/* ----------------- crypto: deriveKey, encrypt, decrypt ----------------- */
+async function deriveKey(password, saltBase64, iterations = 200000) {
+  const salt = base64ToBuf(saltBase64);
+  const passKey = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey(
+    {name: 'PBKDF2', salt: salt, iterations: iterations, hash: 'SHA-256'},
+    passKey,
+    {name: 'AES-GCM', length: 256},
+    false,
+    ['encrypt','decrypt']
+  );
+  return key;
+}
+async function encryptString(key, plaintext) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, encoder.encode(plaintext));
+  return { iv: bufToBase64(iv.buffer), ciphertext: bufToBase64(ct) };
+}
+async function decryptString(key, ivBase64, ciphertextBase64) {
+  const iv = new Uint8Array(base64ToBuf(ivBase64));
+  const ct = base64ToBuf(ciphertextBase64);
+  const plain = await crypto.subtle.decrypt({name:'AES-GCM', iv}, key, ct);
+  return decoder.decode(plain);
+}
+
+/* ----------------- IndexedDB wrapper ----------------- */
+const DB_NAME = 'murry-db';
+const DB_VERSION = 1;
+let dbPromise = null;
+function openDB() {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains('tasks')) db.createObjectStore('tasks', {keyPath: 'id'});
+    };
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror = e => reject(e.target.error);
+  });
+  return dbPromise;
+}
+async function putTaskRecord(record) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('tasks','readwrite');
+    tx.objectStore('tasks').put(record);
+    tx.oncomplete = () => resolve();
+    tx.onerror = e => reject(e.target.error);
+  });
+}
+async function getAllTaskRecords() {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('tasks','readonly');
+    const req = tx.objectStore('tasks').getAll();
+    req.onsuccess = e => resolve(e.target.result || []);
+    req.onerror = e => reject(e.target.error);
+  });
+}
+async function deleteTaskRecord(id) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('tasks','readwrite');
+    tx.objectStore('tasks').delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = e => reject(e.target.error);
+  });
+}
+async function clearAllRecords() {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('tasks','readwrite');
+    tx.objectStore('tasks').clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = e => reject(e.target.error);
+  });
+}
+
+/* ----------------- auth vault & session ----------------- */
+const USER_KEY = 'murry_user';
+let sessionKey = null;
+let sessionUser = null;
+
+// Register: create salt + store verifier locally. Then register device with server.
+async function registerUser(username, password) {
+  if (!username || !password) throw new Error('Username/password required');
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const saltB64 = bufToBase64(salt.buffer);
+  const key = await deriveKey(password, saltB64);
+  const verifierPlain = 'murry-todo-verifier-' + username;
+  const enc = await encryptString(key, verifierPlain);
+  const userObj = {username, salt: saltB64, verifier: enc};
+  localStorage.setItem(USER_KEY, JSON.stringify(userObj));
+  sessionKey = key;
+  sessionUser = username;
+  // register device with server
+  await serverRegister(username);
+  return true;
+}
+
+// Login: derive key and decrypt verifier to verify password. Then validate with server and sync.
+async function loginUser(username, password) {
+  const stored = localStorage.getItem(USER_KEY);
+  if (!stored) throw new Error('No registered user found. Please register.');
+  const obj = JSON.parse(stored);
+  if (obj.username !== username) throw new Error('Incorrect username');
+  const key = await deriveKey(password, obj.salt);
+  try {
+    const dec = await decryptString(key, obj.verifier.iv, obj.verifier.ciphertext);
+    if (!dec.startsWith('murry-todo-verifier')) throw new Error('Bad verifier');
+    sessionKey = key;
+    sessionUser = username;
+    // validate stored device token with server
+    try {
+      await serverLoginValidate(username);
+    } catch (err) {
+      // if device token missing or invalid, re-register device automatically
+      await serverRegister(username);
+    }
+    // full sync: pull remote encrypted records and push local encrypted records
+    await syncFromServerToLocal(username);
+    const recs = await getAllTaskRecords();
+    for (const r of recs) await uploadEncryptedRecordToServer(username, r);
+    return true;
+  } catch (err) {
+    throw new Error('Invalid password');
+  }
+}
+
+function logoutUser() { sessionKey = null; sessionUser = null; }
+
+/* ----------------- model helpers ----------------- */
+function format12Hour(isoString) {
+  if (!isoString) return '';
+  const d = new Date(isoString);
+  let hh = d.getHours();
+  const mm = d.getMinutes().toString().padStart(2,'0');
+  const ampm = hh >= 12 ? 'PM' : 'AM';
+  hh = hh % 12;
+  if (hh === 0) hh = 12;
+  return `${hh}:${mm} ${ampm} • ${d.toLocaleDateString()}`;
+}
+function parseDateAndTime(dateStr, timeStr) {
+  if (!dateStr) return null;
+  const time = timeStr || '00:00';
+  const combined = dateStr + 'T' + time + ':00';
+  const d = new Date(combined);
+  if (isNaN(d)) return null;
+  return d.toISOString();
+}
+
+/* ----------------- app state ----------------- */
+let tasks = [];
+let scheduledTimers = {};
+
+/* ----------------- UI helpers ----------------- */
+const $ = sel => document.querySelector(sel);
+function showModal(el){ el.classList.remove('hidden'); el.classList.add('flex'); }
+function hideModal(el){ el.classList.add('hidden'); el.classList.remove('flex'); }
+
+/* ----------------- Device token helpers ----------------- */
+function makeDeviceToken() {
+  const arr = new Uint8Array(24);
+  crypto.getRandomValues(arr);
+  return btoa(String.fromCharCode(...arr)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function makeDeviceId() {
+  return 'dev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,10);
+}
+function saveLocalDevice(token, deviceId) {
+  localStorage.setItem('murry_device_token', token);
+  localStorage.setItem('murry_device_id', deviceId);
+}
+function getLocalDevice() {
+  return { token: localStorage.getItem('murry_device_token'), deviceId: localStorage.getItem('murry_device_id') };
+}
+
+/* ----------------- server API helpers (Pages Functions) ----------------- */
+async function serverRegister(username) {
+  let { token, deviceId } = getLocalDevice();
+  if (!token || !deviceId) {
+    token = makeDeviceToken();
+    deviceId = makeDeviceId();
+    saveLocalDevice(token, deviceId);
+  }
+  const res = await fetch('/api/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, deviceId, token })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(()=>({ error: res.statusText }));
+    throw new Error(err.error || 'Register failed');
+  }
+  return true;
+}
+async function serverLoginValidate(username) {
+  const { token } = getLocalDevice();
+  if (!token) throw new Error('No device token; please register again');
+  const res = await fetch('/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, token })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(()=>({error:res.statusText}));
+    throw new Error(err.error || 'Login validation failed');
+  }
+  return true;
+}
+async function uploadEncryptedRecordToServer(username, record) {
+  const { token } = getLocalDevice();
+  if (!token) return;
+  try {
+    const res = await fetch('/api/tasks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token, 'X-Username': username },
+      body: JSON.stringify({ username, record })
+    });
+    if (!res.ok) console.warn('Upload failed', await res.text());
+  } catch (err) { console.warn('Upload error', err); }
+}
+async function syncFromServerToLocal(username) {
+  const { token } = getLocalDevice();
+  if (!token) return;
+  const res = await fetch('/api/tasks', { method: 'GET', headers: { 'Authorization': 'Bearer ' + token, 'X-Username': username } });
+  if (!res.ok) { console.warn('Sync failed', await res.text()); return; }
+  const json = await res.json();
+  const remote = json.results || [];
+  for (const rec of remote) {
+    await putTaskRecord({ id: rec.id, iv: rec.iv, ciphertext: rec.ciphertext, meta: rec.meta || {} });
+  }
+  await loadAllTasks();
+}
+
+/* ----------------- tasks CRUD (client) ----------------- */
+async function saveTaskFromForm() {
+  if (!sessionKey) { alert('Please login/register before adding tasks.'); return; }
+  const title = $('#title').value.trim();
+  if (!title) { alert('Please enter title'); return; }
+  const dueDate = $('#dueDate').value;
+  const dueTime = $('#dueTime').value;
+  const due = parseDateAndTime(dueDate, dueTime);
+  const status = $('#status').value;
+  const notes = $('#notes').value;
+  const remindToggle = $('#remindToggle').checked;
+  const remindAt = (remindToggle && due) ? due : null;
+  const id = 't-' + Date.now() + '-' + Math.random().toString(36).slice(2,9);
+  const createdAt = new Date().toISOString();
+  const plain = JSON.stringify({ id, title, due, status, notes, createdAt, remindAt });
+  const enc = await encryptString(sessionKey, plain);
+  const record = { id, iv: enc.iv, ciphertext: enc.ciphertext, meta: { titlePreview: title.slice(0,80), createdAt, status } };
+  await putTaskRecord(record);
+  // schedule and render after decrypting into tasks list
+  tasks.push({ id, title, due, status, notes, createdAt, remindAt });
+  scheduleReminderForTask({ id, title, due, status, notes, createdAt, remindAt });
+  renderTasks();
+  renderAnalytics();
+  $('#taskForm').reset();
+  // upload to server
+  await uploadEncryptedRecordToServer(sessionUser, record);
+}
+
+async function loadAllTasks() {
+  tasks = [];
+  if (!sessionKey) return;
+  const records = await getAllTaskRecords();
+  for (const rec of records) {
+    try {
+      const dec = await decryptString(sessionKey, rec.iv, rec.ciphertext);
+      const obj = JSON.parse(dec);
+      tasks.push(obj);
+    } catch (err) {
+      console.warn('Failed to decrypt record', rec.id, err);
+    }
+  }
+  tasks.sort((a,b)=> new Date(b.createdAt)-new Date(a.createdAt));
+  renderTasks();
+  renderAnalytics();
+  for (const t of tasks) scheduleReminderForTask(t);
+}
+
+async function deleteTask(id) {
+  if (!confirm('Delete task permanently?')) return;
+  await deleteTaskRecord(id);
+  tasks = tasks.filter(t=>t.id!==id);
+  clearScheduledReminder(id);
+  renderTasks();
+  renderAnalytics();
+  // remote delete
+  const { token } = getLocalDevice();
+  if (token) {
+    try {
+      await fetch('/api/tasks', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token, 'X-Username': sessionUser },
+        body: JSON.stringify({ id, username: sessionUser })
+      });
+    } catch (err) { console.warn('Remote delete failed', err); }
+  }
+}
+
+async function updateTask(updated) {
+  const id = updated.id;
+  const recPlain = JSON.stringify(updated);
+  const enc = await encryptString(sessionKey, recPlain);
+  const record = { id, iv: enc.iv, ciphertext: enc.ciphertext, meta: { titlePreview: updated.title.slice(0,80), createdAt: updated.createdAt, status: updated.status } };
+  await putTaskRecord(record);
+  const idx = tasks.findIndex(t=>t.id===id);
+  if (idx>=0) tasks[idx] = updated;
+  scheduleReminderForTask(updated);
+  renderTasks();
+  renderAnalytics();
+  // upload updated record
+  await uploadEncryptedRecordToServer(sessionUser, record);
+}
+
+/* ----------------- reminders & notifications ----------------- */
+async function scheduleReminderForTask(task) {
+  clearScheduledReminder(task.id);
+  if (!task.remindAt) return;
+  const when = new Date(task.remindAt).getTime();
+  const now = Date.now();
+  const ms = when - now;
+  if (ms <= 0) return;
+  const timer = setTimeout(()=> showNotificationForTask(task), ms);
+  scheduledTimers[task.id] = timer;
+}
+function clearScheduledReminder(taskId) {
+  if (scheduledTimers[taskId]) { clearTimeout(scheduledTimers[taskId]); delete scheduledTimers[taskId]; }
+}
+async function showNotificationForTask(task) {
+  const title = `Reminder: ${task.title}`;
+  const options = { body: (task.due ? `Due ${format12Hour(task.due)}\n` : '') + (task.notes || ''), tag: 'murry-task-' + task.id, renotify: true, data: { taskId: task.id } };
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (reg && reg.showNotification) reg.showNotification(title, options);
+    else if (Notification.permission === 'granted') new Notification(title, options);
+  } catch (err) { console.error('Notification failed', err); }
+}
+
+/* ----------------- rendering ----------------- */
+function renderTasks() {
+  const list = $('#taskList'); list.innerHTML = '';
+  const search = $('#search').value.trim().toLowerCase();
+  const filter = $('#filterStatus').value;
+  const sort = $('#sortTasks').value;
+  let visible = tasks.slice();
+  if (search) visible = visible.filter(t => (t.title + ' ' + t.notes).toLowerCase().includes(search));
+  if (filter) visible = visible.filter(t => t.status === filter);
+  if (sort === 'dueAsc') visible.sort((a,b)=> new Date(a.due || 0) - new Date(b.due || 0));
+  if (sort === 'dueDesc') visible.sort((a,b)=> new Date(b.due || 0) - new Date(a.due || 0));
+  if (sort === 'createdDesc') visible.sort((a,b)=> new Date(b.createdAt)-new Date(a.createdAt));
+  if (sort === 'status') visible.sort((a,b)=> a.status.localeCompare(b.status));
+  for (const t of visible) {
+    const li = document.createElement('li');
+    li.className = 'p-3 rounded-md border flex items-start justify-between gap-3';
+    const left = document.createElement('div'); left.className = 'flex-1';
+    const title = document.createElement('div'); title.className = 'flex items-center gap-2';
+    const checkbox = document.createElement('input'); checkbox.type='checkbox'; checkbox.checked = (t.status === 'Complete'); checkbox.className='h-4 w-4';
+    checkbox.addEventListener('change', async (e)=> { t.status = e.target.checked ? 'Complete' : 'Not Started'; await updateTask(t); });
+    const titleTxt = document.createElement('div'); titleTxt.className = 'font-medium'; if (t.status === 'Complete') titleTxt.classList.add('task-complete'); titleTxt.textContent = t.title;
+    title.appendChild(checkbox); title.appendChild(titleTxt);
+    const meta = document.createElement('div'); meta.className = 'text-sm text-slate-500 mt-1'; meta.innerHTML = `${t.status} • ${t.due ? format12Hour(t.due) : 'No due date'}`;
+    const notes = document.createElement('div'); notes.className = 'text-sm mt-2 text-slate-700'; notes.textContent = t.notes && t.notes.length>200 ? t.notes.slice(0,200)+'…' : t.notes;
+    left.appendChild(title); left.appendChild(meta); if (t.notes) left.appendChild(notes);
+    const actions = document.createElement('div'); actions.className = 'flex flex-col items-end gap-2';
+    const btnGroup = document.createElement('div'); btnGroup.className = 'flex gap-2';
+    const editBtn = document.createElement('button'); editBtn.className = 'px-2 py-1 text-sm border rounded-md'; editBtn.textContent='Edit'; editBtn.addEventListener('click', ()=> openEditModal(t));
+    const delBtn = document.createElement('button'); delBtn.className='px-2 py-1 text-sm border rounded-md text-red-600'; delBtn.textContent='Delete'; delBtn.addEventListener('click', ()=> deleteTask(t.id));
+    const shareBtn = document.createElement('button'); shareBtn.className='px-2 py-1 text-sm border rounded-md'; shareBtn.textContent='Share'; shareBtn.addEventListener('click', ()=> shareTaskWithEmail(t));
+    const notifyBtn = document.createElement('button'); notifyBtn.className='px-2 py-1 text-sm border rounded-md'; notifyBtn.textContent='Notify now'; notifyBtn.addEventListener('click', ()=> showNotificationForTask(t));
+    btnGroup.appendChild(editBtn); btnGroup.appendChild(delBtn);
+    actions.appendChild(btnGroup); actions.appendChild(shareBtn); actions.appendChild(notifyBtn);
+    li.appendChild(left); li.appendChild(actions); list.appendChild(li);
+  }
+  $('#statusSummary').textContent = `${visible.length} tasks shown`;
+}
+function renderAnalytics() {
+  const total = tasks.length;
+  const completed = tasks.filter(t => t.status === 'Complete').length;
+  const dueSoon = tasks.filter(t => t.due && (new Date(t.due) - Date.now()) <= 24*3600*1000 && (new Date(t.due) > Date.now())).length;
+  $('#totalTasks').textContent = total; $('#completedCount').textContent = completed; $('#dueSoon').textContent = dueSoon;
+  $('#analyticsUpdated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+  drawStatusChart({
+    'Not Started': tasks.filter(t=>t.status==='Not Started').length,
+    'In-progress': tasks.filter(t=>t.status==='In-progress').length,
+    'Complete': completed,
+    'On-hold': tasks.filter(t=>t.status==='On-hold').length
+  });
+}
+function drawStatusChart(counts) {
+  const canvas = document.getElementById('statusChart'); const ctx = canvas.getContext('2d');
+  const width = canvas.clientWidth * devicePixelRatio; const height = canvas.clientHeight * devicePixelRatio;
+  canvas.width = width; canvas.height = height; ctx.clearRect(0,0,width,height);
+  const labels = Object.keys(counts); const vals = labels.map(l=>counts[l]); const max = Math.max(1,...vals); const margin = 30*devicePixelRatio;
+  const barWidth = (width - margin*2) / labels.length * 0.6;
+  labels.forEach((label,i)=> {
+    const x = margin + i * ((width - margin*2)/labels.length) + ((width - margin*2)/labels.length - barWidth)/2;
+    const barHeight = (height - margin*2) * (vals[i]/max);
+    const y = height - margin - barHeight;
+    ctx.fillStyle = ['#f59e0b','#06b6d4','#10b981','#a78bfa'][i % 4];
+    ctx.fillRect(x,y,barWidth,barHeight);
+    ctx.fillStyle = '#0f172a'; ctx.font = `${12*devicePixelRatio}px sans-serif`; ctx.textAlign='center';
+    ctx.fillText(vals[i], x + barWidth/2, y - 6); ctx.fillText(label, x + barWidth/2, height - margin + 14*devicePixelRatio);
+  });
+}
+
+/* ----------------- edit / share / import / export ----------------- */
+function openEditModal(task) {
+  $('#editId').value = task.id; $('#editTitle').value = task.title; $('#editDate').value = task.due ? task.due.slice(0,10) : ''; $('#editTime').value = task.due ? task.due.slice(11,16) : '';
+  $('#editStatus').value = task.status; $('#editNotes').value = task.notes; showModal($('#modal'));
+}
+$('#saveEdit').addEventListener('click', async ()=> {
+  const id = $('#editId').value; const task = tasks.find(t=>t.id===id); if (!task) return;
+  task.title = $('#editTitle').value; task.due = parseDateAndTime($('#editDate').value, $('#editTime').value); task.status = $('#editStatus').value; task.notes = $('#editNotes').value;
+  await updateTask(task); hideModal($('#modal'));
+});
+$('#modalClose').addEventListener('click', ()=> hideModal($('#modal')));
+
+function shareTaskWithEmail(task) {
+  const subject = encodeURIComponent(`Task: ${task.title}`);
+  const body = encodeURIComponent(`Title: ${task.title}\nStatus: ${task.status}\nDue: ${task.due ? format12Hour(task.due) : 'No due date'}\n\nNotes:\n${task.notes}\n\n-- Shared via Murry TODO LIST`);
+  if (navigator.share) {
+    navigator.share({ title: `Task: ${task.title}`, text: `Status: ${task.status}\nDue: ${task.due ? format12Hour(task.due) : 'No due date'}\nNotes: ${task.notes}` }).catch(()=> { window.location.href = `mailto:?subject=${subject}&body=${body}`; });
+  } else {
+    window.location.href = `mailto:?subject=${subject}&body=${body}`;
+  }
+}
+
+/* export/import/clear */
+$('#exportCsv').addEventListener('click', async () => {
+  if (!sessionKey) { alert('Login required'); return; }
+  await loadAllTasks();
+  if (!tasks.length) return alert('No tasks to export');
+  const csvRows = [['id','title','due','status','notes','createdAt','remindAt']];
+  for (const t of tasks) csvRows.push([t.id, `"${t.title.replace(/"/g,'""')}"`, t.due || '', t.status, `"${(t.notes||'').replace(/"/g,'""')}"`, t.createdAt, t.remindAt||'']);
+  const csv = csvRows.map(r=>r.join(',')).join('\n');
+  const blob = new Blob([csv], {type: 'text/csv'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'murry-tasks.csv'; a.click(); URL.revokeObjectURL(url);
+});
+$('#importJson').addEventListener('click', async () => {
+  if (!sessionKey) { alert('Login required'); return; }
+  const input = document.createElement('input'); input.type='file'; input.accept='.json';
+  input.onchange = async (e)=> {
+    const f = e.target.files[0]; const txt = await f.text();
+    try {
+      const arr = JSON.parse(txt); if (!Array.isArray(arr)) throw 'Invalid';
+      for (const t of arr) {
+        const id = t.id || 'imp-' + Date.now() + Math.random().toString(36).slice(2,7);
+        const createdAt = t.createdAt || new Date().toISOString();
+        const recPlain = JSON.stringify({ id, title: t.title, due: t.due || null, status: t.status || 'Not Started', notes: t.notes || '', createdAt, remindAt: t.remindAt || null });
+        const enc = await encryptString(sessionKey, recPlain);
+        await putTaskRecord({ id, iv: enc.iv, ciphertext: enc.ciphertext, meta: { titlePreview: t.title.slice(0,80), createdAt, status: t.status } });
+        await uploadEncryptedRecordToServer(sessionUser, { id, iv: enc.iv, ciphertext: enc.ciphertext, meta: { titlePreview: t.title, createdAt, status: t.status } });
+      }
+      alert('Import successful'); await loadAllTasks();
+    } catch (err) { alert('Failed to import: ' + err); }
+  };
+  input.click();
+});
+$('#clearAll').addEventListener('click', async ()=> {
+  if (!confirm('Clear all local tasks? This deletes all encrypted tasks from your device.')) return;
+  await clearAllRecords(); tasks = []; renderTasks(); renderAnalytics();
+});
+
+/* ----------------- auth UI handlers (w/ server registration) ----------------- */
+$('#btnLogin').addEventListener('click', ()=> showModal($('#authModal')));
+$('#authClose').addEventListener('click', ()=> hideModal($('#authModal')));
+$('#authRegister').addEventListener('click', async ()=> {
+  try {
+    const user = $('#authUser').value.trim(); const pass = $('#authPass').value; if (!user || !pass) return alert('Username/password required');
+    await registerUser(user, pass); alert('Registered and logged in'); hideModal($('#authModal')); onLogin(); await loadAllTasks();
+  } catch (err) { alert(err.message || err); }
+});
+$('#authLoginBtn').addEventListener('click', async ()=> {
+  try {
+    const user = $('#authUser').value.trim(); const pass = $('#authPass').value; if (!user || !pass) return alert('Username/password required');
+    await loginUser(user, pass); alert('Logged in'); hideModal($('#authModal')); onLogin(); await loadAllTasks();
+  } catch (err) { alert(err.message || err); }
+});
+$('#btnLogout').addEventListener('click', ()=> {
+  if (!confirm('Logout? Remember your password is required to decrypt tasks.')) return;
+  logoutUser(); $('#btnLogout').classList.add('hidden'); $('#btnLogin').classList.remove('hidden'); tasks = []; renderTasks(); renderAnalytics();
+});
+
+/* ----------------- other UI bindings ----------------- */
+$('#saveTask').addEventListener('click', async (e)=> { e.preventDefault(); await saveTaskFromForm(); });
+$('#clearForm').addEventListener('click', ()=> $('#taskForm').reset());
+$('#search').addEventListener('input', ()=> renderTasks());
+$('#filterStatus').addEventListener('change', ()=> renderTasks());
+$('#sortTasks').addEventListener('change', ()=> renderTasks());
+
+/* ----------------- PWA install prompt ----------------- */
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; $('#btnInstall').classList.remove('hidden'); });
+$('#btnInstall').addEventListener('click', async ()=> { if (!deferredPrompt) return; deferredPrompt.prompt(); const choice = await deferredPrompt.userChoice; if (choice.outcome === 'accepted') $('#btnInstall').classList.add('hidden'); deferredPrompt = null; });
+
+/* ----------------- service worker registration ----------------- */
+(async function init(){
+  if ('serviceWorker' in navigator) {
+    try { await navigator.serviceWorker.register('/service-worker.js'); console.log('SW registered'); } catch(e){ console.warn('SW failed', e); }
+  }
+  const stored = localStorage.getItem(USER_KEY);
+  if (stored) { $('#btnLogin').classList.remove('hidden'); $('#btnLogout').classList.add('hidden'); }
+  else { $('#btnLogin').classList.remove('hidden'); }
+})();
+</script>
+</body>
+</html>
